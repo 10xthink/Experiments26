@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LocalMind — Your Cozy Offline AI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            cream: '#FAF8F5',
+            stoneLine: '#E8E3DC',
+            charcoal: '#292524',
+            terracotta: '#C26D4A',
+            terracottaDark: '#A85838',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    html, body {
+      background-color: #FAF8F5;
+      color: #292524;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    /* Soft, subtle scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #D6CFC4; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #BDB4A7; }
+
+    /* Gentle blinking cursor while streaming */
+    @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+    .streaming-cursor::after {
+      content: '●';
+      display: inline-block;
+      margin-left: 4px;
+      font-size: 0.75em;
+      color: #C26D4A;
+      animation: blink 1s infinite;
+    }
+
+    /* Clean everyday Markdown typography */
+    .md-content p { margin-bottom: 0.65rem; line-height: 1.68; }
+    .md-content p:last-child { margin-bottom: 0; }
+    .md-content ul, .md-content ol { margin: 0.45rem 0 0.75rem 1.35rem; }
+    .md-content ul { list-style-type: disc; }
+    .md-content ol { list-style-type: decimal; }
+    .md-content li { margin-bottom: 0.25rem; line-height: 1.6; }
+    .md-content h1, .md-content h2, .md-content h3 { font-weight: 600; margin: 0.9rem 0 0.4rem; color: #1C1917; }
+    .md-content h1 { font-size: 1.2rem; }
+    .md-content h2 { font-size: 1.08rem; }
+    .md-content h3 { font-size: 1rem; }
+    .md-content code.inline-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.86em;
+      padding: 0.12rem 0.38rem;
+      border-radius: 0.4rem;
+      background: #F3EDE4;
+      color: #7C2D12;
+    }
+    .md-content blockquote {
+      border-left: 3px solid #D97706;
+      padding-left: 0.85rem;
+      margin: 0.65rem 0;
+      color: #57534E;
+    }
+  </style>
+</head>
+<body class="bg-[#FAF8F5] text-[#292524] antialiased overflow-hidden selection:bg-amber-200/70">
+
+  <!-- App Shell -->
+  <div class="flex h-screen w-full relative">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebarBackdrop" class="fixed inset-0 bg-stone-900/25 backdrop-blur-[2px] z-30 hidden md:hidden" onclick="toggleSidebar(false)"></div>
+
+    <!-- Warm Sidebar -->
+    <aside id="sidebar" class="fixed md:static inset-y-0 left-0 z-40 w-[290px] shrink-0 bg-[#F4F0E9] border-r border-[#E8E3DC] flex flex-col transition-transform duration-200 -translate-x-full md:translate-x-0">
+      <!-- Brand -->
+      <div class="px-4 pt-4 pb-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#D97706] to-[#C26D4A] flex items-center justify-center shadow-sm shrink-0 text-white text-lg">
+            <span>☀️</span>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm font-semibold text-[#1C1917] truncate">LocalMind</h1>
+            <p class="text-[11px] text-stone-500 truncate">Private &amp; Offline</p>
+          </div>
+        </div>
+        <button onclick="toggleSidebar(false)" class="md:hidden p-1.5 rounded-xl text-stone-500 hover:bg-[#E8E3DC]/70" aria-label="Close sidebar">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- New Chat Button -->
+      <div class="px-3.5 pb-3">
+        <button onclick="createNewChat()" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-[#292524] hover:bg-[#1C1917] text-white text-sm font-medium shadow-xs transition active:scale-[0.99]">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+          New Chat
+        </button>
+      </div>
+
+      <!-- Scrollable Sidebar Body: Projects + Chats -->
+      <div class="flex-1 overflow-y-auto px-3 pb-3 space-y-5">
+        <!-- Custom Projects / Assistants -->
+        <section>
+          <div class="px-1.5 mb-1.5 flex items-center justify-between">
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Assistants</h2>
+            <button onclick="openProjectEditor()" class="text-[11px] font-medium text-[#C26D4A] hover:text-[#A85838] flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg hover:bg-amber-100/60 transition">
+              <span>+</span> New
+            </button>
+          </div>
+          <div id="projectList" class="space-y-1"></div>
+        </section>
+
+        <!-- Search & Recent Chats -->
+        <section>
+          <div class="px-1.5 mb-2 flex items-center justify-between">
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Chats</h2>
+            <button id="filterAllBtn" onclick="toggleChatFilterMode()" class="text-[11px] text-stone-500 hover:text-[#292524] px-1.5 py-0.5 rounded-lg hover:bg-[#E8E3DC]/60 transition hidden">
+              Show all
+            </button>
+          </div>
+          <div class="relative mb-2">
+            <svg class="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+            <input id="searchChatsInput" type="text" placeholder="Search conversations..." oninput="renderChatList()" class="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-white/80 border border-[#E8E3DC] focus:border-[#D97706] focus:outline-none focus:ring-2 focus:ring-amber-500/15 placeholder:text-stone-400" />
+          </div>
+          <div id="chatList" class="space-y-1"></div>
+        </section>
+      </div>
+
+      <!-- Sidebar Footer -->
+      <div class="p-3 border-t border-[#E8E3DC] space-y-2 bg-[#F4F0E9]">
+        <button onclick="openModal('modelModal')" class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-white hover:bg-amber-50/60 border border-[#E8E3DC] transition text-left shadow-2xs">
+          <div class="min-w-0">
+            <div class="text-[10px] font-medium text-stone-400 uppercase tracking-wide">AI Brain</div>
+            <div id="sidebarModelName" class="text-xs font-semibold text-[#292524] truncate">Choose a model</div>
+          </div>
+          <span id="sidebarModelDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0" title="Status"></span>
+        </button>
+        <button onclick="openModal('settingsModal')" class="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-stone-600 hover:text-[#292524] hover:bg-[#E8E3DC]/60 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.343 3.94c.09-.542.56-.94 1.11-.94h1.093c.55 0 1.02.398 1.11.94l.149.894c.07.424.384.764.78.93.398.164.855.142 1.205-.108l.737-.527a1.125 1.125 0 011.45.12l.773.774c.39.389.44 1.002.12 1.45l-.527.737c-.25.35-.272.806-.107 1.204.165.397.505.71.93.78l.893.15c.543.09.94.56.94 1.109v1.094c0 .55-.397 1.02-.94 1.11l-.893.149c-.425.07-.765.383-.93.78-.165.398-.143.854.107 1.204l.527.738c.32.447.269 1.06-.12 1.45l-.774.773a1.125 1.125 0 01-1.449.12l-.738-.527c-.35-.25-.806-.272-1.203-.107-.397.165-.71.505-.781.929l-.149.894c-.09.542-.56.94-1.11.94h-1.094c-.55 0-1.019-.398-1.11-.94l-.148-.894c-.071-.424-.384-.764-.781-.93-.398-.164-.854-.142-1.204.108l-.738.527c-.447.32-1.06.269-1.45-.12l-.773-.774a1.125 1.125 0 01-.12-1.45l.527-.737c.25-.35.273-.806.108-1.204-.165-.397-.505-.71-.93-.78l-.894-.15c-.542-.09-.94-.56-.94-1.109v-1.094c0-.55.398-1.02.94-1.11l.894-.149c.424-.07.765-.383.93-.78.165-.398.143-.854-.107-1.204l-.527-.738a1.125 1.125 0 01.12-1.45l.773-.773a1.125 1.125 0 011.45-.12l.737.527c.35.25.807.272 1.204.107.397-.165.71-.505.78-.929l.15-.894z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          Settings &amp; Backup
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Conversation Area -->
+    <main class="flex-1 flex flex-col min-w-0 h-full bg-[#FAF8F5]">
+      <!-- Clean Top Header -->
+      <header class="h-16 shrink-0 px-3 sm:px-5 border-b border-[#E8E3DC]/80 bg-[#FAF8F5]/90 backdrop-blur-md flex items-center justify-between gap-2 z-20">
+        <div class="flex items-center gap-2 min-w-0">
+          <button onclick="toggleSidebar()" class="p-2 rounded-xl hover:bg-[#EFEAE2] text-stone-600" aria-label="Toggle menu">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/></svg>
+          </button>
+
+          <!-- Active Project Pill -->
+          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#E8E3DC] shadow-2xs min-w-0">
+            <span id="headerProjectEmoji" class="text-sm shrink-0">✨</span>
+            <span id="headerProjectName" class="text-xs sm:text-sm font-semibold text-[#292524] truncate">Daily Helper</span>
+            <button onclick="openProjectEditor(state.activeProjectId)" class="ml-1 text-[11px] font-medium text-[#C26D4A] hover:text-[#A85838] whitespace-nowrap hidden sm:inline px-1.5 py-0.5 rounded-full hover:bg-amber-50 transition">
+              Edit instructions
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- Friendly Model Pill -->
+          <button onclick="openModal('modelModal')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-amber-50/60 border border-[#E8E3DC] text-xs font-medium text-stone-700 transition shadow-2xs max-w-[160px] sm:max-w-xs">
+            <span id="headerStatusDot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+            <span id="headerModelLabel" class="truncate">Models</span>
+          </button>
+
+          <!-- Offline Ready Badge (when model loaded) -->
+          <span id="offlineReadyBadge" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+            ✓ Offline Ready
+          </span>
+
+          <!-- Export Menu -->
+          <div class="relative">
+            <button onclick="toggleExportMenu()" class="p-2 rounded-xl hover:bg-[#EFEAE2] text-stone-600 transition" title="Save this chat">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+            </button>
+            <div id="exportMenu" class="hidden absolute right-0 mt-1.5 w-48 rounded-2xl bg-white border border-[#E8E3DC] shadow-lg py-1.5 z-50">
+              <button onclick="exportCurrentChat('md')" class="w-full text-left px-4 py-2 text-xs text-stone-700 hover:bg-[#FAF8F5] transition">Save as Markdown (.md)</button>
+              <button onclick="exportCurrentChat('txt')" class="w-full text-left px-4 py-2 text-xs text-stone-700 hover:bg-[#FAF8F5] transition">Save as Text (.txt)</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Friendly Download Progress Banner -->
+      <div id="downloadBanner" class="hidden px-4 py-2.5 bg-amber-50 border-b border-amber-200/70">
+        <div class="max-w-3xl mx-auto">
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span id="downloadBannerLabel" class="font-medium text-amber-900 truncate pr-2">Getting your AI ready...</span>
+            <span id="downloadBannerPct" class="font-medium text-amber-700 shrink-0">0%</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-amber-200/60 overflow-hidden">
+            <div id="downloadBannerBar" class="h-full bg-[#D97706] rounded-full transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Messages Stream -->
+      <div id="messagesContainer" class="flex-1 overflow-y-auto px-3 sm:px-6 py-6">
+        <div id="messagesInner" class="max-w-3xl mx-auto space-y-6"></div>
+      </div>
+
+      <!-- Cozy Rounded Pill Composer -->
+      <div class="shrink-0 px-3 sm:px-6 pb-4 pt-2 bg-gradient-to-t from-[#FAF8F5] via-[#FAF8F5] to-transparent">
+        <div class="max-w-3xl mx-auto">
+          <div class="relative flex items-end gap-2 rounded-3xl bg-white border border-[#E8E3DC] shadow-sm px-4 py-2.5 focus-within:border-[#D97706]/70 focus-within:ring-4 focus-within:ring-amber-500/10 transition">
+            <textarea
+              id="promptInput"
+              rows="1"
+              placeholder="Ask anything..."
+              class="flex-1 bg-transparent py-1.5 text-sm sm:text-[15px] text-[#292524] resize-none focus:outline-none max-h-44 overflow-y-auto placeholder:text-stone-400"
+              onkeydown="handleComposerKeydown(event)"
+              oninput="autoResizeTextarea(this)"
+            ></textarea>
+            <div class="flex items-center gap-1.5 pb-0.5 shrink-0">
+              <button id="stopBtn" onclick="stopGeneration()" class="hidden items-center gap-1.5 px-3.5 py-2 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium transition shadow-xs">
+                <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                Stop
+              </button>
+              <button id="sendBtn" onclick="sendMessage()" class="flex items-center justify-center w-9 h-9 rounded-full bg-[#C26D4A] hover:bg-[#A85838] disabled:opacity-40 disabled:cursor-not-allowed text-white transition shadow-xs active:scale-95" aria-label="Send message">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 10.5L12 3m0 0l7.5 7.5M12 3v18"/></svg>
+              </button>
+            </div>
+          </div>
+          <p class="text-center text-[11px] text-stone-400 mt-2">
+            Your chats stay 100% private on this device. No account or cloud needed.
+          </p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- MODELS MODAL (Friendly Drawer) -->
+  <div id="modelModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-stone-900/35 backdrop-blur-[2px]">
+    <div class="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl bg-[#FAF8F5] border border-[#E8E3DC] shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 bg-white border-b border-[#E8E3DC] flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-semibold text-[#1C1917]">Choose Your AI Brain</h2>
+          <p class="text-xs text-stone-500">Models download once to your browser and work offline afterward.</p>
+        </div>
+        <button onclick="closeModal('modelModal')" class="p-2 rounded-xl hover:bg-[#F4F0E9] text-stone-500">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-6 space-y-5">
+        <!-- Friendly Device Hint -->
+        <div id="deviceHintBox" class="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200/70 text-xs text-amber-900 leading-relaxed">
+          Checking your device speed...
+        </div>
+
+        <!-- Preset Cards -->
+        <div id="modelPresetList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+
+        <!-- Progress Box inside Modal -->
+        <div id="modalProgressBox" class="hidden p-4 rounded-2xl bg-white border border-amber-200 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span id="modalProgressLabel" class="font-medium text-[#1C1917] truncate pr-2">Preparing download...</span>
+            <span id="modalProgressPct" class="font-semibold text-[#C26D4A]">0%</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-amber-100 overflow-hidden">
+            <div id="modalProgressBar" class="h-full bg-[#D97706] rounded-full transition-all duration-150" style="width: 0%"></div>
+          </div>
+          <p id="modalProgressDetail" class="text-[11px] text-stone-500 truncate"></p>
+        </div>
+
+        <!-- Friendly Error Box -->
+        <div id="modalErrorBox" class="hidden p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
+          <div class="font-semibold">Couldn't download that model right now</div>
+          <p id="modalErrorMsg" class="leading-relaxed"></p>
+          <p class="text-[11px] text-rose-700/80 pt-1">Check your internet connection for the first-time download, or try a smaller option above.</p>
+        </div>
+
+        <!-- Advanced Custom Model ID -->
+        <details class="group rounded-2xl bg-white border border-[#E8E3DC] p-4">
+          <summary class="text-xs font-medium text-stone-600 cursor-pointer list-none flex items-center justify-between">
+            <span>Use a custom Hugging Face model</span>
+            <svg class="w-4 h-4 text-stone-400 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+          </summary>
+          <div class="pt-3 flex flex-col sm:flex-row gap-2">
+            <input id="customModelInput" type="text" placeholder="e.g. onnx-community/Qwen2.5-0.5B-Instruct" class="flex-1 px-3 py-2 text-xs rounded-xl bg-[#FAF8F5] border border-[#E8E3DC] focus:outline-none focus:border-[#D97706]" />
+            <select id="customDtypeSelect" class="px-3 py-2 text-xs rounded-xl bg-[#FAF8F5] border border-[#E8E3DC] focus:outline-none focus:border-[#D97706]">
+              <option value="q4">Compact (q4)</option>
+              <option value="q4f16">Fast GPU (q4f16)</option>
+              <option value="q8">Balanced (q8)</option>
+              <option value="fp32">Full (fp32)</option>
+            </select>
+            <button onclick="loadCustomModel()" class="px-4 py-2 rounded-xl bg-[#292524] hover:bg-[#1C1917] text-white text-xs font-medium shrink-0 transition">
+              Download
+            </button>
+          </div>
+        </details>
+      </div>
+
+      <div class="px-6 py-3.5 bg-white border-t border-[#E8E3DC] flex flex-wrap items-center justify-between gap-2">
+        <span id="cacheStatusText" class="text-xs text-stone-500">Saved on device: checking...</span>
+        <div class="flex items-center gap-2">
+          <button id="clearCacheBtn" onclick="confirmClearCache()" class="px-3 py-1.5 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 transition">
+            Remove Saved Models
+          </button>
+          <button onclick="closeModal('modelModal')" class="px-4 py-1.5 rounded-xl text-xs font-medium bg-[#F4F0E9] hover:bg-[#E8E3DC] text-[#292524] transition">
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROJECT / ASSISTANT EDITOR MODAL -->
+  <div id="projectModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-stone-900/35 backdrop-blur-[2px]">
+    <div class="w-full max-w-lg max-h-[90vh] flex flex-col rounded-3xl bg-[#FAF8F5] border border-[#E8E3DC] shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 bg-white border-b border-[#E8E3DC] flex items-center justify-between">
+        <h2 id="projectModalTitle" class="text-base font-semibold text-[#1C1917]">New Assistant</h2>
+        <button onclick="closeModal('projectModal')" class="p-2 rounded-xl hover:bg-[#F4F0E9] text-stone-500">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-6 space-y-4">
+        <input type="hidden" id="editProjectId" />
+
+        <!-- Emoji Picker -->
+        <div class="space-y-1.5">
+          <label class="text-xs font-medium text-stone-600 block">Icon</label>
+          <div id="emojiPicker" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Name -->
+        <div class="space-y-1.5">
+          <label for="projectNameInput" class="text-xs font-medium text-stone-600 block">Name</label>
+          <input id="projectNameInput" type="text" placeholder="e.g. Travel Planner" class="w-full px-3.5 py-2.5 text-sm rounded-2xl bg-white border border-[#E8E3DC] focus:outline-none focus:border-[#D97706] focus:ring-2 focus:ring-amber-500/15" />
+        </div>
+
+        <!-- Short Description -->
+        <div class="space-y-1.5">
+          <label for="projectDescInput" class="text-xs font-medium text-stone-600 block">Short description</label>
+          <input id="projectDescInput" type="text" placeholder="What does this assistant help with?" class="w-full px-3.5 py-2 text-xs rounded-2xl bg-white border border-[#E8E3DC] focus:outline-none focus:border-[#D97706]" />
+        </div>
+
+        <!-- System Instructions -->
+        <div class="space-y-1.5">
+          <label for="projectSystemInput" class="text-xs font-medium text-stone-600 block">Instructions (how it should behave)</label>
+          <textarea id="projectSystemInput" rows="4" placeholder="Example: You are a warm, practical helper. Keep answers short, friendly, and easy to skim." class="w-full px-3.5 py-2.5 text-xs leading-relaxed rounded-2xl bg-white border border-[#E8E3DC] focus:outline-none focus:border-[#D97706] focus:ring-2 focus:ring-amber-500/15 resize-none"></textarea>
+        </div>
+
+        <!-- Optional Creativity & Preferred Model -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div class="space-y-1">
+            <label for="projectModelSelect" class="text-xs font-medium text-stone-600 block">Preferred model (optional)</label>
+            <select id="projectModelSelect" class="w-full px-3 py-2 text-xs rounded-xl bg-white border border-[#E8E3DC] focus:outline-none focus:border-[#D97706]">
+              <option value="">Use current model</option>
+            </select>
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <label for="projectTempInput" class="font-medium text-stone-600">Style</label>
+              <span id="projectTempLabel" class="text-[#C26D4A] font-medium">Balanced</span>
+            </div>
+            <input id="projectTempInput" type="range" min="0.1" max="1.2" step="0.05" value="0.7" oninput="updateCreativityLabel(this.value, 'projectTempLabel')" class="w-full accent-[#C26D4A] mt-2" />
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 bg-white border-t border-[#E8E3DC] flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5">
+          <button id="duplicateProjectBtn" onclick="duplicateCurrentEditingProject()" class="hidden px-3 py-1.5 rounded-xl text-xs font-medium text-stone-600 hover:bg-[#F4F0E9] transition">Duplicate</button>
+          <button id="deleteProjectBtn" onclick="deleteCurrentEditingProject()" class="hidden px-3 py-1.5 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 transition">Delete</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="closeModal('projectModal')" class="px-3.5 py-1.5 rounded-xl text-xs font-medium text-stone-600 hover:bg-[#F4F0E9] transition">Cancel</button>
+          <button onclick="saveProjectFromModal()" class="px-4 py-1.5 rounded-xl text-xs font-medium bg-[#C26D4A] hover:bg-[#A85838] text-white transition shadow-2xs">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS & BACKUP MODAL -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-stone-900/35 backdrop-blur-[2px]">
+    <div class="w-full max-w-md max-h-[90vh] flex flex-col rounded-3xl bg-[#FAF8F5] border border-[#E8E3DC] shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 bg-white border-b border-[#E8E3DC] flex items-center justify-between">
+        <h2 class="text-base font-semibold text-[#1C1917]">Settings &amp; Backup</h2>
+        <button onclick="closeModal('settingsModal')" class="p-2 rounded-xl hover:bg-[#F4F0E9] text-stone-500">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-6 space-y-6">
+        <!-- Creativity Slider -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-sm font-medium text-[#1C1917]">Default Creativity</label>
+            <span id="settingTempLabel" class="text-xs font-semibold text-[#C26D4A] px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200/70">Balanced</span>
+          </div>
+          <input id="settingTemp" type="range" min="0.1" max="1.2" step="0.05" oninput="updateCreativityLabel(this.value, 'settingTempLabel')" class="w-full accent-[#C26D4A]" />
+          <div class="flex justify-between text-[11px] text-stone-400">
+            <span>Focused</span>
+            <span>Balanced</span>
+            <span>Creative</span>
+          </div>
+        </div>
+
+        <!-- Reply Length -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-sm font-medium text-[#1C1917]">Reply Length</label>
+            <span id="settingMaxTokLabel" class="text-xs font-medium text-stone-500">Medium (512)</span>
+          </div>
+          <input id="settingMaxTok" type="range" min="128" max="1536" step="128" oninput="updateReplyLengthLabel(this.value)" class="w-full accent-[#C26D4A]" />
+          <div class="flex justify-between text-[11px] text-stone-400">
+            <span>Short</span>
+            <span>Medium</span>
+            <span>Long</span>
+          </div>
+        </div>
+
+        <!-- Backup / Restore -->
+        <div class="pt-4 border-t border-[#E8E3DC] space-y-3">
+          <div>
+            <h3 class="text-sm font-medium text-[#1C1917]">Backup Your Data</h3>
+            <p class="text-xs text-stone-500">Save or restore all your Assistants and Chats as a single file.</p>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <button onclick="exportFullBackup()" class="flex-1 px-4 py-2.5 rounded-2xl bg-white hover:bg-amber-50 border border-[#E8E3DC] text-xs font-medium text-[#292524] transition">
+              Export Backup (.json)
+            </button>
+            <label class="flex-1 px-4 py-2.5 rounded-2xl bg-white hover:bg-amber-50 border border-[#E8E3DC] text-xs font-medium text-[#292524] text-center cursor-pointer transition">
+              Import Backup
+              <input id="importBackupInput" type="file" accept=".json" class="hidden" onchange="importFullBackup(event)" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 bg-white border-t border-[#E8E3DC] flex justify-end gap-2">
+        <button onclick="closeModal('settingsModal')" class="px-3.5 py-1.5 rounded-xl text-xs font-medium text-stone-600 hover:bg-[#F4F0E9] transition">Cancel</button>
+        <button onclick="saveSettingsFromModal()" class="px-4 py-1.5 rounded-xl text-xs font-medium bg-[#292524] hover:bg-[#1C1917] text-white transition">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toastText" class="px-4 py-2 rounded-full bg-[#292524] text-white text-xs font-medium shadow-lg"></div>
+  </div>
+
+  <!-- Application Logic -->
+  <script type="module">
+    import { pipeline, TextStreamer, InterruptableStoppingCriteria, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+
+    env.allowLocalModels = false;
+    env.useBrowserCache = true;
+
+    const STORAGE_KEY = 'localmind_cozy_state_v2';
+
+    const EMOJI_OPTIONS = ['✨', '🍳', '✍️', '💡', '📚', '🌿', '🧠', '💬', '🎯', '🧳', '🎨', '🛠️', '💛', '☕'];
+
+    const MODEL_PRESETS = [
+      {
+        id: 'onnx-community/SmolLM2-135M-Instruct-ONNX',
+        name: 'SmolLM2 Mini',
+        size: '~150 MB',
+        dtype: 'q4',
+        tag: 'Fastest',
+        desc: 'Very tiny and quick. Best for short notes and simple drafts.'
+      },
+      {
+        id: 'onnx-community/SmolLM2-360M-Instruct-ONNX',
+        name: 'SmolLM2 Small',
+        size: '~372 MB',
+        dtype: 'q4',
+        tag: 'Quick',
+        desc: 'Small and snappy with noticeably smoother everyday sentences.'
+      },
+      {
+        id: 'onnx-community/Qwen2.5-0.5B-Instruct',
+        name: 'Qwen 2.5 Mini',
+        size: '~756 MB',
+        dtype: 'q4',
+        tag: 'Multilingual',
+        desc: 'Helpful for multiple languages and neat, structured lists.'
+      },
+      {
+        id: 'onnx-community/gemma-3-1b-it-ONNX',
+        name: 'Gemma 3 1B',
+        size: '~839 MB',
+        dtype: 'q4',
+        tag: 'Recommended',
+        desc: 'Google’s compact Gemma model — great for friendly everyday chat.'
+      },
+      {
+        id: 'onnx-community/SmolLM2-1.7B-Instruct-ONNX',
+        name: 'SmolLM2 1.7B',
+        size: '~1.3 GB',
+        dtype: 'q4',
+        tag: 'Best Writing',
+        desc: 'Great writing quality and warmth for its size.'
+      },
+      {
+        id: 'onnx-community/Qwen2.5-1.5B-Instruct',
+        name: 'Qwen 2.5 1.5B',
+        size: '~1.1 GB',
+        dtype: 'q4',
+        tag: 'All-Rounder',
+        desc: 'Strong all-around helper for reasoning, lists, and quick drafts.'
+      },
+    ];
+
+    const DEFAULT_PROJECTS = [
+      {
+        id: 'proj_daily',
+        name: 'Daily Helper',
+        emoji: '✨',
+        description: 'General everyday assistant, clear and concise.',
+        systemPrompt: 'You are a warm, helpful everyday assistant. Give clear, concise, practical answers in plain English.',
+        preferredModel: '',
+        temperature: 0.7,
+        starters: [
+          'Help me plan a calm, productive Sunday',
+          'Give me 3 quick ideas to save time on weekday mornings',
+          'Draft a polite message declining an invitation'
+        ],
+      },
+      {
+        id: 'proj_kitchen',
+        name: 'Kitchen Companion',
+        emoji: '🍳',
+        description: 'Suggests recipes, substitutions, and meal ideas.',
+        systemPrompt: 'You are a friendly home cook and kitchen companion. Suggest practical recipes, ingredient swaps, and easy weeknight meals. Keep steps clear and simple.',
+        preferredModel: '',
+        temperature: 0.8,
+        starters: [
+          'What can I make with eggs, spinach, and rice?',
+          'What is a good substitute for buttermilk in pancakes?',
+          'Suggest 3 easy 20-minute weeknight dinners'
+        ],
+      },
+      {
+        id: 'proj_editor',
+        name: 'Quick Editor',
+        emoji: '✍️',
+        description: 'Polishes emails, texts, and notes clearly.',
+        systemPrompt: 'You are a thoughtful writing editor. Rewrite or polish the user’s text so it sounds natural, warm, and clear while keeping their meaning. Offer the improved version first.',
+        preferredModel: '',
+        temperature: 0.5,
+        starters: [
+          'Make this email friendlier: "I need the report by Friday."',
+          'Shorten a rambling text message into 2 polite sentences',
+          'Proofread a thank-you note to a neighbor'
+        ],
+      },
+      {
+        id: 'proj_explainer',
+        name: 'Simple Explainer',
+        emoji: '💡',
+        description: 'Explains tricky ideas with everyday analogies.',
+        systemPrompt: 'You explain complex ideas simply, like talking to a curious friend or kid. Use everyday analogies, short sentences, and avoid jargon.',
+        preferredModel: '',
+        temperature: 0.7,
+        starters: [
+          'Explain how Wi-Fi works like I am 10 years old',
+          'What is compound interest using a simple analogy?',
+          'Why do airplanes stay in the air?'
+        ],
+      },
+    ];
+
+    const state = {
+      projects: [],
+      chats: [],
+      activeProjectId: 'proj_daily',
+      activeChatId: null,
+      filterByActiveProject: false,
+      settings: {
+        temperature: 0.7,
+        maxNewTokens: 512,
+      },
+      cachedModels: {},
+      hasWebGPU: false,
+      activeDevice: 'wasm',
+      activeModelId: null,
+      generator: null,
+      isGenerating: false,
+      isLoadingModel: false,
+      stoppingCriteria: new InterruptableStoppingCriteria(),
+      selectedEmoji: '✨',
+      clearCacheArmed: false,
+      deleteProjectArmed: false,
+    };
+    window.state = state;
+
+    // Helpers
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function saveAll() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          projects: state.projects,
+          chats: state.chats,
+          activeProjectId: state.activeProjectId,
+          activeChatId: state.activeChatId,
+          settings: state.settings,
+          cachedModels: state.cachedModels,
+        }));
+      } catch (e) {
+        console.warn('Could not save state:', e);
+      }
+    }
+
+    function loadAll() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (raw) {
+          state.projects = Array.isArray(raw.projects) && raw.projects.length ? raw.projects : structuredClone(DEFAULT_PROJECTS);
+          state.chats = Array.isArray(raw.chats) ? raw.chats : [];
+          state.activeProjectId = raw.activeProjectId || state.projects[0].id;
+          state.activeChatId = raw.activeChatId || null;
+          if (raw.settings) state.settings = { ...state.settings, ...raw.settings };
+          if (raw.cachedModels) state.cachedModels = raw.cachedModels;
+        } else {
+          state.projects = structuredClone(DEFAULT_PROJECTS);
+        }
+      } catch (e) {
+        state.projects = structuredClone(DEFAULT_PROJECTS);
+      }
+
+      if (!state.projects.some(p => p.id === state.activeProjectId)) {
+        state.activeProjectId = state.projects[0].id;
+      }
+
+      if (state.chats.length === 0) {
+        createNewChat(false);
+      } else if (!state.chats.some(c => c.id === state.activeChatId)) {
+        state.activeChatId = state.chats[0].id;
+      }
+    }
+
+    function getActiveProject() {
+      return state.projects.find(p => p.id === state.activeProjectId) || state.projects[0];
+    }
+
+    function getActiveChat() {
+      return state.chats.find(c => c.id === state.activeChatId) || null;
+    }
+
+    // Labels for creativity & reply length
+    window.updateCreativityLabel = (val, targetId) => {
+      const n = parseFloat(val);
+      const label = n <= 0.35 ? 'Focused' : n <= 0.85 ? 'Balanced' : 'Creative';
+      document.getElementById(targetId).textContent = label;
+    };
+
+    window.updateReplyLengthLabel = (val) => {
+      const n = parseInt(val, 10);
+      const word = n <= 256 ? 'Short' : n <= 768 ? 'Medium' : 'Long';
+      document.getElementById('settingMaxTokLabel').textContent = `${word} (${n})`;
+    };
+
+    // Hardware detection
+    async function detectHardware() {
+      let supported = false;
+      try {
+        if ('gpu' in navigator && navigator.gpu) {
+          const adapter = await navigator.gpu.requestAdapter();
+          supported = Boolean(adapter);
+        }
+      } catch (e) {
+        supported = false;
+      }
+      state.hasWebGPU = supported;
+      state.activeDevice = supported ? 'webgpu' : 'wasm';
+
+      const hint = document.getElementById('deviceHintBox');
+      if (supported) {
+        hint.innerHTML = `<strong>Great news!</strong> Your device supports fast local acceleration. Pick a model below — it saves once to your browser and works offline anytime.`;
+      } else {
+        hint.innerHTML = `<strong>Tip for smooth chatting:</strong> Start with <strong>SmolLM2 Mini</strong> or <strong>SmolLM2 Small</strong> for the quickest replies on this device.`;
+      }
+    }
+
+    // Cache status
+    async function updateCacheStatus() {
+      const el = document.getElementById('cacheStatusText');
+      if (!('caches' in window)) {
+        el.textContent = 'Browser storage unavailable';
+        return;
+      }
+      try {
+        const keys = await caches.keys();
+        const tfKeys = keys.filter(k => k.includes('transformers'));
+        if (tfKeys.length === 0) {
+          el.textContent = 'No models saved yet';
+          return;
+        }
+        if (navigator.storage && navigator.storage.estimate) {
+          const est = await navigator.storage.estimate();
+          const mb = ((est.usage || 0) / 1048576).toFixed(0);
+          el.textContent = `Saved on device (~${mb} MB used)`;
+        } else {
+          el.textContent = `${tfKeys.length} model cache(s) saved`;
+        }
+      } catch (e) {
+        el.textContent = 'Ready';
+      }
+    }
+
+    window.confirmClearCache = async () => {
+      const btn = document.getElementById('clearCacheBtn');
+      if (!state.clearCacheArmed) {
+        state.clearCacheArmed = true;
+        btn.textContent = 'Click again to remove';
+        setTimeout(() => {
+          state.clearCacheArmed = false;
+          btn.textContent = 'Remove Saved Models';
+        }, 3200);
+        return;
+      }
+      state.clearCacheArmed = false;
+      btn.textContent = 'Remove Saved Models';
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          for (const k of keys) {
+            if (k.includes('transformers')) await caches.delete(k);
+          }
+        }
+        state.cachedModels = {};
+        state.generator = null;
+        state.activeModelId = null;
+        saveAll();
+        updateModelUI();
+        renderModelPresets();
+        await updateCacheStatus();
+        showToast('Saved models removed');
+      } catch (e) {
+        showToast('Could not clear saved models');
+      }
+    };
+
+    // Modals & Sidebar
+    window.toggleSidebar = (force) => {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebarBackdrop');
+      const isClosed = sb.classList.contains('-translate-x-full');
+      const show = typeof force === 'boolean' ? force : isClosed;
+      sb.classList.toggle('-translate-x-full', !show);
+      bd.classList.toggle('hidden', !show);
+    };
+
+    window.openModal = (id) => {
+      const m = document.getElementById(id);
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      if (id === 'modelModal') {
+        renderModelPresets();
+        updateCacheStatus();
+      }
+      if (id === 'settingsModal') {
+        document.getElementById('settingTemp').value = state.settings.temperature;
+        updateCreativityLabel(state.settings.temperature, 'settingTempLabel');
+        document.getElementById('settingMaxTok').value = state.settings.maxNewTokens;
+        updateReplyLengthLabel(state.settings.maxNewTokens);
+      }
+    };
+
+    window.closeModal = (id) => {
+      const m = document.getElementById(id);
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    };
+
+    window.saveSettingsFromModal = () => {
+      state.settings.temperature = parseFloat(document.getElementById('settingTemp').value);
+      state.settings.maxNewTokens = parseInt(document.getElementById('settingMaxTok').value, 10);
+      saveAll();
+      closeModal('settingsModal');
+      showToast('Settings saved');
+    };
+
+    window.toggleExportMenu = () => {
+      document.getElementById('exportMenu').classList.toggle('hidden');
+    };
+
+    document.addEventListener('click', (e) => {
+      const menu = document.getElementById('exportMenu');
+      if (!menu.classList.contains('hidden') && !e.target.closest('#exportMenu') && !e.target.closest('button[title="Save this chat"]')) {
+        menu.classList.add('hidden');
+      }
+    });
+
+    // Projects UI & CRUD
+    function renderProjects() {
+      const list = document.getElementById('projectList');
+      list.innerHTML = '';
+      state.projects.forEach(p => {
+        const active = p.id === state.activeProjectId;
+        const row = document.createElement('div');
+        row.className = `group flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl cursor-pointer transition ${
+          active ? 'bg-white border border-[#E8E3DC] shadow-2xs text-[#1C1917]' : 'hover:bg-[#EAE4DB]/70 text-stone-700 border border-transparent'
+        }`;
+        row.onclick = () => selectProject(p.id);
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0 flex-1">
+            <span class="text-base shrink-0">${p.emoji}</span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold truncate">${escapeHtml(p.name)}</div>
+              <div class="text-[10px] text-stone-400 truncate">${escapeHtml(p.description || '')}</div>
+            </div>
+          </div>
+          <button onclick="event.stopPropagation(); openProjectEditor('${p.id}')" class="p-1 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-[#EFEAE2] text-stone-500 transition shrink-0" title="Edit assistant">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"/></svg>
+          </button>
+        `;
+        list.appendChild(row);
+      });
+
+      const proj = getActiveProject();
+      document.getElementById('headerProjectEmoji').textContent = proj.emoji;
+      document.getElementById('headerProjectName').textContent = proj.name;
+    }
+
+    window.selectProject = (projectId) => {
+      state.activeProjectId = projectId;
+      state.filterByActiveProject = true;
+      const projChats = state.chats.filter(c => c.projectId === projectId);
+      if (projChats.length > 0) {
+        state.activeChatId = projChats[0].id;
+      } else {
+        createNewChat(false);
+      }
+      saveAll();
+      renderProjects();
+      renderChatList();
+      renderMessages();
+      toggleSidebar(false);
+    };
+
+    window.toggleChatFilterMode = () => {
+      state.filterByActiveProject = !state.filterByActiveProject;
+      renderChatList();
+    };
+
+    function renderEmojiPicker() {
+      const box = document.getElementById('emojiPicker');
+      box.innerHTML = '';
+      EMOJI_OPTIONS.forEach(em => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = em;
+        btn.className = `w-9 h-9 rounded-xl text-lg flex items-center justify-center border transition ${
+          state.selectedEmoji === em ? 'bg-amber-100 border-[#C26D4A]' : 'bg-white border-[#E8E3DC] hover:bg-[#F4F0E9]'
+        }`;
+        btn.onclick = () => {
+          state.selectedEmoji = em;
+          renderEmojiPicker();
+        };
+        box.appendChild(btn);
+      });
+    }
+
+    window.openProjectEditor = (projectId = null) => {
+      state.deleteProjectArmed = false;
+      const existing = projectId ? state.projects.find(p => p.id === projectId) : null;
+      document.getElementById('projectModalTitle').textContent = existing ? 'Edit Assistant' : 'New Assistant';
+      document.getElementById('editProjectId').value = existing ? existing.id : '';
+      document.getElementById('projectNameInput').value = existing ? existing.name : '';
+      document.getElementById('projectDescInput').value = existing ? (existing.description || '') : '';
+      document.getElementById('projectSystemInput').value = existing ? (existing.systemPrompt || '') : '';
+      const temp = existing && typeof existing.temperature === 'number' ? existing.temperature : state.settings.temperature;
+      document.getElementById('projectTempInput').value = temp;
+      updateCreativityLabel(temp, 'projectTempLabel');
+      state.selectedEmoji = existing ? existing.emoji : '✨';
+      renderEmojiPicker();
+
+      // Populate preferred model dropdown
+      const sel = document.getElementById('projectModelSelect');
+      sel.innerHTML = `<option value="">Use current model</option>` +
+        MODEL_PRESETS.map(m => `<option value="${m.id}">${m.name} (${m.size})</option>`).join('');
+      sel.value = existing?.preferredModel || '';
+
+      const dupBtn = document.getElementById('duplicateProjectBtn');
+      const delBtn = document.getElementById('deleteProjectBtn');
+      dupBtn.classList.toggle('hidden', !existing);
+      delBtn.classList.toggle('hidden', !existing || state.projects.length <= 1);
+      delBtn.textContent = 'Delete';
+
+      openModal('projectModal');
+    };
+
+    window.saveProjectFromModal = () => {
+      const id = document.getElementById('editProjectId').value;
+      const name = document.getElementById('projectNameInput').value.trim();
+      if (!name) {
+        showToast('Please give your assistant a name');
+        return;
+      }
+      const data = {
+        name,
+        emoji: state.selectedEmoji,
+        description: document.getElementById('projectDescInput').value.trim(),
+        systemPrompt: document.getElementById('projectSystemInput').value.trim(),
+        preferredModel: document.getElementById('projectModelSelect').value,
+        temperature: parseFloat(document.getElementById('projectTempInput').value),
+      };
+
+      if (id) {
+        const idx = state.projects.findIndex(p => p.id === id);
+        if (idx !== -1) {
+          state.projects[idx] = { ...state.projects[idx], ...data };
+        }
+        showToast('Assistant updated');
+      } else {
+        const newProj = {
+          id: 'proj_' + Date.now(),
+          ...data,
+          starters: [
+            `Help me get started with ${name}`,
+            'Summarize a quick note clearly',
+            'Give me 3 practical ideas'
+          ],
+        };
+        state.projects.push(newProj);
+        state.activeProjectId = newProj.id;
+        createNewChat(false);
+        showToast('Assistant created');
+      }
+      saveAll();
+      renderProjects();
+      renderChatList();
+      renderMessages();
+      closeModal('projectModal');
+    };
+
+    window.duplicateCurrentEditingProject = () => {
+      const id = document.getElementById('editProjectId').value;
+      const orig = state.projects.find(p => p.id === id);
+      if (!orig) return;
+      const copy = { ...structuredClone(orig), id: 'proj_' + Date.now(), name: orig.name + ' (Copy)' };
+      state.projects.push(copy);
+      state.activeProjectId = copy.id;
+      saveAll();
+      renderProjects();
+      closeModal('projectModal');
+      showToast('Assistant duplicated');
+    };
+
+    window.deleteCurrentEditingProject = () => {
+      const id = document.getElementById('editProjectId').value;
+      if (state.projects.length <= 1) return;
+      const btn = document.getElementById('deleteProjectBtn');
+      if (!state.deleteProjectArmed) {
+        state.deleteProjectArmed = true;
+        btn.textContent = 'Click again to delete';
+        return;
+      }
+      state.projects = state.projects.filter(p => p.id !== id);
+      if (state.activeProjectId === id) {
+        state.activeProjectId = state.projects[0].id;
+      }
+      saveAll();
+      renderProjects();
+      renderChatList();
+      renderMessages();
+      closeModal('projectModal');
+      showToast('Assistant deleted');
+    };
+
+    // Chats CRUD
+    window.createNewChat = (render = true) => {
+      const chat = {
+        id: 'chat_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        projectId: state.activeProjectId,
+        title: 'New Chat',
+        updatedAt: Date.now(),
+        messages: [],
+      };
+      state.chats.unshift(chat);
+      state.activeChatId = chat.id;
+      saveAll();
+      if (render) {
+        renderChatList();
+        renderMessages();
+        document.getElementById('promptInput').focus();
+        toggleSidebar(false);
+      }
+    };
+
+    window.selectChat = (chatId) => {
+      const chat = state.chats.find(c => c.id === chatId);
+      if (!chat) return;
+      state.activeChatId = chatId;
+      if (chat.projectId && state.projects.some(p => p.id === chat.projectId)) {
+        state.activeProjectId = chat.projectId;
+      }
+      saveAll();
+      renderProjects();
+      renderChatList();
+      renderMessages();
+      toggleSidebar(false);
+    };
+
+    window.deleteChat = (chatId, e) => {
+      e.stopPropagation();
+      state.chats = state.chats.filter(c => c.id !== chatId);
+      if (state.chats.length === 0) {
+        createNewChat(false);
+      } else if (state.activeChatId === chatId) {
+        state.activeChatId = state.chats[0].id;
+      }
+      saveAll();
+      renderChatList();
+      renderMessages();
+    };
+
+    window.renderChatList = () => {
+      const list = document.getElementById('chatList');
+      const filterBtn = document.getElementById('filterAllBtn');
+      const q = document.getElementById('searchChatsInput').value.trim().toLowerCase();
+      list.innerHTML = '';
+
+      filterBtn.classList.toggle('hidden', !state.filterByActiveProject);
+      filterBtn.textContent = state.filterByActiveProject ? 'Show all' : 'Filter';
+
+      const filtered = state.chats.filter(c => {
+        if (state.filterByActiveProject && c.projectId !== state.activeProjectId) return false;
+        if (!q) return true;
+        return c.title.toLowerCase().includes(q) || c.messages.some(m => m.content.toLowerCase().includes(q));
+      });
+
+      if (filtered.length === 0) {
+        list.innerHTML = `<div class="text-center text-xs text-stone-400 py-5">No chats yet</div>`;
+        return;
+      }
+
+      filtered.forEach(c => {
+        const proj = state.projects.find(p => p.id === c.projectId) || state.projects[0];
+        const active = c.id === state.activeChatId;
+        const row = document.createElement('div');
+        row.onclick = () => selectChat(c.id);
+        row.className = `group flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl cursor-pointer transition ${
+          active ? 'bg-white border border-[#E8E3DC] shadow-2xs text-[#1C1917]' : 'hover:bg-[#EAE4DB]/70 text-stone-600 border border-transparent'
+        }`;
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0 flex-1">
+            <span class="text-xs opacity-80 shrink-0">${proj.emoji}</span>
+            <span class="text-xs font-medium truncate">${escapeHtml(c.title)}</span>
+          </div>
+          <button onclick="deleteChat('${c.id}', event)" class="p-1 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-rose-50 hover:text-rose-600 transition shrink-0" title="Delete chat">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        `;
+        list.appendChild(row);
+      });
+    };
+
+    // Models UI & Loading
+    function updateModelUI() {
+      const id = state.activeModelId;
+      const preset = MODEL_PRESETS.find(m => m.id === id);
+      const label = preset ? preset.name : (id ? id.split('/').pop() : 'Models');
+
+      document.getElementById('headerModelLabel').textContent = id ? label : 'Choose model';
+      document.getElementById('sidebarModelName').textContent = id ? label : 'Choose a model';
+
+      const dotClass = id ? 'w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0' : 'w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0';
+      document.getElementById('sidebarModelDot').className = dotClass;
+      document.getElementById('headerStatusDot').className = id ? 'w-2 h-2 rounded-full bg-emerald-500 shrink-0' : 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+      document.getElementById('offlineReadyBadge').classList.toggle('hidden', !id);
+    }
+
+    function renderModelPresets() {
+      const container = document.getElementById('modelPresetList');
+      container.innerHTML = '';
+      MODEL_PRESETS.forEach(m => {
+        const isActive = state.activeModelId === m.id;
+        const isCached = Boolean(state.cachedModels[m.id]);
+        const card = document.createElement('button');
+        card.onclick = () => loadModel(m.id, m.dtype);
+        card.className = `p-4 rounded-2xl border text-left transition flex flex-col gap-1.5 ${
+          isActive
+            ? 'bg-amber-50/80 border-[#C26D4A] shadow-xs'
+            : 'bg-white border-[#E8E3DC] hover:border-[#D97706]/60'
+        }`;
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2 w-full">
+            <span class="text-sm font-semibold text-[#1C1917]">${escapeHtml(m.name)}</span>
+            <span class="text-[10px] font-medium px-2 py-0.5 rounded-full shrink-0 ${
+              isActive
+                ? 'bg-emerald-100 text-emerald-700'
+                : isCached
+                  ? 'bg-amber-100 text-amber-800'
+                  : 'bg-[#F4F0E9] text-stone-600'
+            }">${isActive ? 'Ready' : isCached ? 'Saved' : m.tag}</span>
+          </div>
+          <p class="text-xs text-stone-500 leading-relaxed">${escapeHtml(m.desc)}</p>
+          <div class="text-[11px] text-stone-400 mt-auto pt-1">${escapeHtml(m.size)}</div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    window.loadCustomModel = () => {
+      const repoId = document.getElementById('customModelInput').value.trim();
+      const dtype = document.getElementById('customDtypeSelect').value;
+      if (!repoId || !repoId.includes('/')) {
+        showToast('Enter a valid Hugging Face model ID');
+        return;
+      }
+      loadModel(repoId, dtype);
+    };
+
+    async function loadModel(modelId, dtype = 'q4') {
+      if (state.isLoadingModel) return;
+      state.isLoadingModel = true;
+
+      const modalErr = document.getElementById('modalErrorBox');
+      const modalProg = document.getElementById('modalProgressBox');
+      const banner = document.getElementById('downloadBanner');
+
+      modalErr.classList.add('hidden');
+      modalProg.classList.remove('hidden');
+      banner.classList.remove('hidden');
+
+      const updateProg = (label, pct, detail = '') => {
+        const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+        document.getElementById('modalProgressLabel').textContent = label;
+        document.getElementById('modalProgressPct').textContent = `${clamped}%`;
+        document.getElementById('modalProgressBar').style.width = `${clamped}%`;
+        document.getElementById('modalProgressDetail').textContent = detail;
+
+        document.getElementById('downloadBannerLabel').textContent = label;
+        document.getElementById('downloadBannerPct').textContent = `${clamped}%`;
+        document.getElementById('downloadBannerBar').style.width = `${clamped}%`;
+      };
+
+      const prettyName = MODEL_PRESETS.find(m => m.id === modelId)?.name || modelId.split('/').pop();
+      updateProg(`Setting up ${prettyName}...`, 4, 'One-time download to your browser');
+
+      try {
+        const device = state.hasWebGPU ? 'webgpu' : 'wasm';
+        state.generator = await pipeline('text-generation', modelId, {
+          device,
+          dtype,
+          progress_callback: (p) => {
+            if (!p) return;
+            if (p.status === 'progress') {
+              const pct = p.progress ?? (p.total ? (p.loaded / p.total) * 100 : 0);
+              const detail = p.total
+                ? `${(p.loaded / 1048576).toFixed(1)} of ${(p.total / 1048576).toFixed(1)} MB`
+                : 'Downloading...';
+              updateProg(`Downloading ${prettyName}...`, pct, detail);
+            } else if (p.status === 'ready') {
+              updateProg(`${prettyName} is ready!`, 100, 'Saved for offline use');
+            }
+          },
+        });
+
+        state.activeModelId = modelId;
+        state.activeDevice = device;
+        state.cachedModels[modelId] = { savedAt: Date.now(), dtype };
+        saveAll();
+        updateModelUI();
+        renderModelPresets();
+        await updateCacheStatus();
+        showToast(`${prettyName} is ready offline!`);
+
+        setTimeout(() => {
+          banner.classList.add('hidden');
+          modalProg.classList.add('hidden');
+        }, 1200);
+      } catch (err) {
+        console.error('Model load failed:', err);
+        document.getElementById('modalErrorMsg').textContent = err?.message || 'Unable to load the model.';
+        modalErr.classList.remove('hidden');
+        modalProg.classList.add('hidden');
+        banner.classList.add('hidden');
+      } finally {
+        state.isLoadingModel = false;
+      }
+    }
+
+    // Markdown Renderer
+    function renderMarkdown(text) {
+      if (!text) return '';
+      const codeBlocks = [];
+      let html = escapeHtml(text);
+
+      html = html.replace(/```([\w+-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+        const idx = codeBlocks.length;
+        const cleanCode = code.replace(/\n$/, '');
+        codeBlocks.push(`
+          <div class="my-3 rounded-2xl overflow-hidden border border-[#E8E3DC] bg-[#F4F0E9]">
+            <div class="flex items-center justify-between px-3.5 py-1.5 border-b border-[#E8E3DC] text-[11px] text-stone-500">
+              <span>${lang || 'code'}</span>
+              <button onclick="copyCodeBlock(this)" class="font-medium text-[#C26D4A] hover:underline">Copy</button>
+            </div>
+            <pre class="p-3.5 overflow-x-auto text-xs font-mono text-[#292524] leading-relaxed"><code>${cleanCode}</code></pre>
+          </div>
+        `);
+        return `@@CODEBLOCK_${idx}@@`;
+      });
+
+      html = html.replace(/`([^`\n]+)`/g, '<code class="inline-code">$1</code>');
+      html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      html = html.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+
+      const lines = html.split('\n');
+      const out = [];
+      let inUl = false;
+      let inOl = false;
+
+      const closeLists = () => {
+        if (inUl) { out.push('</ul>'); inUl = false; }
+        if (inOl) { out.push('</ol>'); inOl = false; }
+      };
+
+      for (const line of lines) {
+        if (line.match(/^@@CODEBLOCK_\d+@@$/)) {
+          closeLists();
+          out.push(line);
+        } else if (line.match(/^###\s+(.+)/)) {
+          closeLists();
+          out.push(line.replace(/^###\s+(.+)/, '<h3>$1</h3>'));
+        } else if (line.match(/^##\s+(.+)/)) {
+          closeLists();
+          out.push(line.replace(/^##\s+(.+)/, '<h2>$1</h2>'));
+        } else if (line.match(/^#\s+(.+)/)) {
+          closeLists();
+          out.push(line.replace(/^#\s+(.+)/, '<h1>$1</h1>'));
+        } else if (line.match(/^\s*[-*]\s+(.+)/)) {
+          if (inOl) { out.push('</ol>'); inOl = false; }
+          if (!inUl) { out.push('<ul>'); inUl = true; }
+          out.push(`<li>${line.replace(/^\s*[-*]\s+/, '')}</li>`);
+        } else if (line.match(/^\s*\d+\.\s+(.+)/)) {
+          if (inUl) { out.push('</ul>'); inUl = false; }
+          if (!inOl) { out.push('<ol>'); inOl = true; }
+          out.push(`<li>${line.replace(/^\s*\d+\.\s+/, '')}</li>`);
+        } else if (line.trim() === '') {
+          closeLists();
+        } else {
+          closeLists();
+          out.push(`<p>${line}</p>`);
+        }
+      }
+      closeLists();
+
+      let result = out.join('');
+      codeBlocks.forEach((b, i) => { result = result.replace(`@@CODEBLOCK_${i}@@`, b); });
+      return result;
+    }
+
+    function copyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Copied!');
+    }
+
+    window.copyCodeBlock = (btn) => {
+      const code = btn.closest('div').nextElementSibling.innerText;
+      copyText(code);
+    };
+
+    window.copyMessage = (idx) => {
+      const chat = getActiveChat();
+      if (chat && chat.messages[idx]) copyText(chat.messages[idx].content);
+    };
+
+    // Render Messages & Welcome Screen
+    function renderMessages(streamingIdx = -1) {
+      const inner = document.getElementById('messagesInner');
+      const chat = getActiveChat();
+      const proj = getActiveProject();
+      inner.innerHTML = '';
+
+      if (!chat || chat.messages.length === 0) {
+        const starters = (proj.starters && proj.starters.length)
+          ? proj.starters
+          : ['Give me 3 helpful ideas', 'Explain something simply', 'Help me draft a short message'];
+
+        inner.innerHTML = `
+          <div class="py-12 sm:py-20 text-center space-y-6">
+            <div class="w-16 h-16 mx-auto rounded-3xl bg-white border border-[#E8E3DC] shadow-sm flex items-center justify-center text-3xl">
+              ${proj.emoji}
+            </div>
+            <div class="space-y-1.5">
+              <h2 class="text-2xl sm:text-3xl font-semibold text-[#1C1917] tracking-tight">${escapeHtml(proj.name)}</h2>
+              <p class="text-sm text-stone-500 max-w-md mx-auto">${escapeHtml(proj.description || 'Your friendly offline assistant.')}</p>
+            </div>
+            <div class="flex flex-wrap justify-center gap-2 max-w-xl mx-auto pt-2">
+              ${starters.map(s => `
+                <button onclick="useStarter(${JSON.stringify(s).replace(/"/g, '&quot;')})" class="px-4 py-2.5 rounded-full bg-white hover:bg-amber-50 border border-[#E8E3DC] hover:border-[#D97706]/50 text-xs sm:text-sm text-[#292524] shadow-2xs transition">
+                  ${escapeHtml(s)}
+                </button>
+              `).join('')}
+            </div>
+            ${!state.activeModelId ? `
+              <div class="pt-4">
+                <button onclick="openModal('modelModal')" class="px-5 py-2.5 rounded-full bg-[#C26D4A] hover:bg-[#A85838] text-white text-xs sm:text-sm font-medium shadow-sm transition">
+                  Pick an AI Brain to start
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+        return;
+      }
+
+      chat.messages.forEach((msg, idx) => {
+        const isUser = msg.role === 'user';
+        const row = document.createElement('div');
+        row.className = `flex gap-3 ${isUser ? 'justify-end' : 'justify-start'}`;
+
+        if (isUser) {
+          row.innerHTML = `
+            <div class="max-w-[85%] sm:max-w-[75%] px-4 py-2.5 rounded-3xl rounded-tr-lg bg-[#292524] text-white text-sm sm:text-[15px] leading-relaxed whitespace-pre-wrap shadow-2xs">
+              ${escapeHtml(msg.content)}
+            </div>
+          `;
+        } else {
+          const isStreaming = idx === streamingIdx;
+          row.innerHTML = `
+            <div class="w-8 h-8 rounded-2xl bg-white border border-[#E8E3DC] flex items-center justify-center shrink-0 text-base shadow-2xs mt-0.5">
+              ${proj.emoji}
+            </div>
+            <div class="min-w-0 flex-1 space-y-1.5">
+              <div id="msgContent_${idx}" class="md-content text-sm sm:text-[15px] text-[#292524] bg-white border border-[#E8E3DC] rounded-3xl rounded-tl-lg px-4 py-3 shadow-2xs ${isStreaming ? 'streaming-cursor' : ''}">${renderMarkdown(msg.content)}</div>
+              <div class="flex items-center gap-2 pl-2 ${isStreaming ? 'hidden' : ''}">
+                <button onclick="copyMessage(${idx})" class="text-[11px] text-stone-400 hover:text-[#292524] transition">Copy</button>
+              </div>
+            </div>
+          `;
+        }
+        inner.appendChild(row);
+      });
+
+      const scroller = document.getElementById('messagesContainer');
+      scroller.scrollTop = scroller.scrollHeight;
+    }
+
+    window.useStarter = (text) => {
+      const input = document.getElementById('promptInput');
+      input.value = text;
+      autoResizeTextarea(input);
+      input.focus();
+    };
+
+    // Export / Import
+    window.exportCurrentChat = (ext) => {
+      document.getElementById('exportMenu').classList.add('hidden');
+      const chat = getActiveChat();
+      if (!chat || chat.messages.length === 0) {
+        showToast('Nothing to save yet');
+        return;
+      }
+      const text = `# ${chat.title}\n\n` + chat.messages.map(m => `${m.role === 'user' ? 'You' : 'Assistant'}:\n${m.content}\n`).join('\n---\n\n');
+      const blob = new Blob([text], { type: ext === 'md' ? 'text/markdown' : 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${chat.title.replace(/[^a-z0-9]/gi, '_').toLowerCase() || 'chat'}.${ext}`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Chat saved');
+    };
+
+    window.exportFullBackup = () => {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        projects: state.projects,
+        chats: state.chats,
+        settings: state.settings,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'localmind-backup.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup downloaded');
+    };
+
+    window.importFullBackup = (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(String(reader.result));
+          if (Array.isArray(data.projects) && data.projects.length) state.projects = data.projects;
+          if (Array.isArray(data.chats)) state.chats = data.chats;
+          if (data.settings) state.settings = { ...state.settings, ...data.settings };
+          state.activeProjectId = state.projects[0].id;
+          state.activeChatId = state.chats[0]?.id || null;
+          if (!state.activeChatId) createNewChat(false);
+          saveAll();
+          renderProjects();
+          renderChatList();
+          renderMessages();
+          closeModal('settingsModal');
+          showToast('Backup restored!');
+        } catch (e) {
+          showToast('Invalid backup file');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    };
+
+    // Composer & Generation
+    window.autoResizeTextarea = (el) => {
+      el.style.height = 'auto';
+      el.style.height = Math.min(el.scrollHeight, 176) + 'px';
+    };
+
+    window.handleComposerKeydown = (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    };
+
+    window.sendMessage = async () => {
+      if (state.isGenerating) return;
+      const input = document.getElementById('promptInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      if (!state.generator) {
+        openModal('modelModal');
+        showToast('Pick an AI Brain first');
+        return;
+      }
+
+      let chat = getActiveChat();
+      if (!chat) {
+        createNewChat(false);
+        chat = getActiveChat();
+      }
+      chat.messages.push({ role: 'user', content: text });
+      if (chat.title === 'New Chat') {
+        chat.title = text.slice(0, 34) + (text.length > 34 ? '...' : '');
+      }
+      chat.updatedAt = Date.now();
+      input.value = '';
+      input.style.height = 'auto';
+      saveAll();
+      renderChatList();
+      await runGeneration();
+    };
+
+    window.stopGeneration = () => {
+      if (state.isGenerating) state.stoppingCriteria.interrupt();
+    };
+
+    async function runGeneration() {
+      const chat = getActiveChat();
+      const proj = getActiveProject();
+      if (!chat || !state.generator) return;
+
+      state.isGenerating = true;
+      state.stoppingCriteria.reset();
+
+      const stopBtn = document.getElementById('stopBtn');
+      const sendBtn = document.getElementById('sendBtn');
+      stopBtn.classList.remove('hidden');
+      stopBtn.classList.add('flex');
+      sendBtn.classList.add('hidden');
+
+      const assistantMsg = { role: 'assistant', content: '' };
+      chat.messages.push(assistantMsg);
+      const msgIdx = chat.messages.length - 1;
+      renderMessages(msgIdx);
+
+      const promptMessages = [
+        ...(proj.systemPrompt ? [{ role: 'system', content: proj.systemPrompt }] : []),
+        ...chat.messages.slice(0, msgIdx).map(m => ({ role: m.role, content: m.content })),
+      ];
+
+      const temp = typeof proj.temperature === 'number' ? proj.temperature : state.settings.temperature;
+      const scroller = document.getElementById('messagesContainer');
+
+      try {
+        const streamer = new TextStreamer(state.generator.tokenizer, {
+          skip_prompt: true,
+          skip_special_tokens: true,
+          callback_function: (chunk) => {
+            assistantMsg.content += chunk;
+            const el = document.getElementById(`msgContent_${msgIdx}`);
+            if (el) el.innerHTML = renderMarkdown(assistantMsg.content);
+            scroller.scrollTop = scroller.scrollHeight;
+          },
+        });
+
+        await state.generator(promptMessages, {
+          max_new_tokens: state.settings.maxNewTokens,
+          temperature: temp,
+          do_sample: temp > 0,
+          streamer,
+          stopping_criteria: state.stoppingCriteria,
+        });
+      } catch (err) {
+        console.error('Generation error:', err);
+        if (!assistantMsg.content) {
+          assistantMsg.content = 'Sorry, something went wrong while writing that reply. Try sending it again or switching models.';
+        }
+      } finally {
+        state.isGenerating = false;
+        stopBtn.classList.add('hidden');
+        stopBtn.classList.remove('flex');
+        sendBtn.classList.remove('hidden');
+        saveAll();
+        renderMessages(-1);
+      }
+    }
+
+    // Boot
+    window.addEventListener('DOMContentLoaded', async () => {
+      loadAll();
+      renderProjects();
+      renderChatList();
+      renderMessages();
+      updateModelUI();
+      await detectHardware();
+      await updateCacheStatus();
+    });
+  </script>
+</body>
+</html>
